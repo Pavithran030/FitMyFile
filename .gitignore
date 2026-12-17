@@ -1,0 +1,37 @@
+# Build outputs & dependencies
+node_modules/
+dist/
+dist-ssr/
+target/
+src-tauri/target/
+*.local
+
+# Tauri & packaging artifacts
+src-tauri/gen/schemas/
+*.msi
+*.exe
+!tests/fixtures/**
+
+# Logs & temporary files
+*.log
+npm-debug.log*
+pnpm-debug.log*
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor & test caches
+.vscode/*
+!.vscode/extensions.json
+.idea/
+coverage/
+.vitest-cache/
+playwright-report/
+test-results/
+
+# Impeccable runtime artifacts (keep PRODUCT.md, DESIGN.md, surfaces, config)
+.impeccable/questions/
+.impeccable/mocks/
+.impeccable/review/
+.impeccable/config.local.json
+.impeccable/critique/snapshots/

@@ -1,0 +1,23 @@
+[package]
+name = "fitmyfile-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Offline photo and signature preparation core library (no Tauri dependency)"
+
+[dependencies]
+base64 = "0.23"
+directories = "6.0"
+fast_image_resize = { version = "6.2", features = ["image", "rayon"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "bmp", "gif", "tiff", "webp"] }
+imagequant = "4.4"
+kamadak-exif = "0.6"
+mozjpeg = "0.10"
+oxipng = { version = "10.2", default-features = false, features = ["parallel", "zopfli"] }
+png = "0.18"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+thiserror = "2.0"
+
+[dev-dependencies]
+tempfile = "3.27"

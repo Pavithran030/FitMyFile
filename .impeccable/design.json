@@ -1,0 +1,104 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-17T04:30:00Z",
+  "title": "Design System: FitMyFile",
+  "extensions": {
+    "colorMeta": {
+      "cobalt-calibration": {
+        "role": "primary",
+        "displayName": "Calibrated Cobalt",
+        "canonical": "#1d4ed8",
+        "tonalRamp": ["#0f2568", "#16369b", "#1d4ed8", "#3b82f6", "#60a5fa", "#93c5fd", "#dbeafe", "#eff6ff"]
+      },
+      "slate-header": {
+        "role": "neutral",
+        "displayName": "Slate Header",
+        "canonical": "#101823",
+        "tonalRamp": ["#0b1118", "#101823", "#1e293b", "#334155", "#475569", "#64748b", "#cbd5e1", "#f8fafc"]
+      },
+      "bench-ground": {
+        "role": "neutral",
+        "displayName": "Bench Ground",
+        "canonical": "#eef2f6",
+        "tonalRamp": ["#64748b", "#94a3b8", "#b3c0ce", "#d5dce4", "#e2e8f0", "#eef2f6", "#f7f9fb", "#ffffff"]
+      },
+      "pass-emerald": {
+        "role": "semantic",
+        "displayName": "Verification Emerald",
+        "canonical": "#157a55",
+        "tonalRamp": ["#064e3b", "#047857", "#157a55", "#10b981", "#34d399", "#6ee7b7", "#a7f3d0", "#ecfdf5"]
+      }
+    },
+    "typographyMeta": {
+      "title": { "displayName": "UI Title", "purpose": "Header brand and panel titles." },
+      "body": { "displayName": "UI Body", "purpose": "Controls, labels, descriptions, and alerts." },
+      "measure": { "displayName": "Tabular Measure", "purpose": "Pixel dimensions, DPI, KB/byte values, and keycaps." }
+    },
+    "shadows": [],
+    "motion": [
+      { "name": "color-transition", "value": "150ms ease-out", "purpose": "Hover and selected state changes across controls." }
+    ],
+    "breakpoints": [
+      { "name": "md", "value": "768px" },
+      { "name": "xl", "value": "1280px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Action Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Primary step advance and file selection action.",
+      "html": "<button class=\"ds-btn-primary\">Choose File...</button>",
+      "css": ".ds-btn-primary { background: #1d4ed8; color: #ffffff; border: 1px solid transparent; border-radius: 4px; padding: 8px 16px; font-size: 12px; font-weight: 500; cursor: pointer; transition: background-color 150ms ease-out; } .ds-btn-primary:hover { background: #1e40af; } .ds-btn-primary:focus-visible { outline: 2px solid #1d4ed8; outline-offset: 2px; }"
+    },
+    {
+      "name": "Export Verification Button",
+      "kind": "button",
+      "refersTo": "button-export",
+      "description": "Final file write trigger enabled only after all compliance checks pass.",
+      "html": "<button class=\"ds-btn-export\">Export File...</button>",
+      "css": ".ds-btn-export { background: #157a55; color: #ffffff; border: 1px solid transparent; border-radius: 4px; padding: 8px 14px; font-size: 12px; font-weight: 500; cursor: pointer; } .ds-btn-export:hover { background: #065f46; } .ds-btn-export:focus-visible { outline: 2px solid #1d4ed8; outline-offset: 2px; }"
+    },
+    {
+      "name": "KB Range Gauge",
+      "kind": "custom",
+      "refersTo": "input-measure",
+      "description": "Signature horizontal byte-target ruler showing target safe band and live output marker.",
+      "html": "<div class=\"ds-gauge\"><div class=\"ds-gauge-top\"><span>Solved output</span><strong>38.4 KB (39,321 B)</strong></div><div class=\"ds-gauge-track\"><div class=\"ds-gauge-band\"></div><div class=\"ds-gauge-needle\"></div></div><div class=\"ds-gauge-meta\"><span>Min 20 KB</span><span>JPG q=84</span><span>Max 50 KB</span></div></div>",
+      "css": ".ds-gauge { background: #f7f9fb; border: 1px solid #d5dce4; border-radius: 4px; padding: 10px; font-size: 11px; color: #475569; } .ds-gauge-top, .ds-gauge-meta { display: flex; justify-content: space-between; align-items: baseline; } .ds-gauge-top strong { color: #157a55; font-family: Consolas, monospace; font-variant-numeric: tabular-nums; } .ds-gauge-track { position: relative; height: 12px; margin: 8px 0; background: #ffffff; border: 1px solid #d5dce4; border-radius: 2px; overflow: hidden; } .ds-gauge-band { position: absolute; top: 0; bottom: 0; left: 32%; width: 48%; background: #d1fae5; border-left: 1px solid #34d399; border-right: 1px solid #34d399; } .ds-gauge-needle { position: absolute; top: 0; bottom: 0; left: 62%; width: 6px; margin-left: -3px; background: #157a55; } .ds-gauge-meta { font-family: Consolas, monospace; font-variant-numeric: tabular-nums; color: #64748b; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Optical Print Inspection & Calibration Bench",
+    "overview": "FitMyFile treats personal photo and signature preparation like an optical calibration desk rather than a consumer web uploader. Every surface carries crisp 1px structural dividers, exact tabular pixel and byte measurements, and high-contrast pass/fail readouts that never disguise a constraint failure.",
+    "keyCharacteristics": [
+      "Dark slate-navy header bar (#101823) anchoring the 4-step workflow strip.",
+      "Three-column structural desktop split with 1px hairline dividers (#d5dce4) and zero soft box shadows.",
+      "Tabular monospace strictly reserved for measurements and keyboard shortcut caps.",
+      "Functional transparency checkerboard strictly confined inside preview image stages."
+    ],
+    "rules": [
+      {
+        "name": "The Truthful State Rule",
+        "body": "Emerald (#157a55), amber (#b45309), and crimson (#b91c1c) appear exclusively on real validation outcomes, file-status marks, and active error recovery prompts.",
+        "section": "colors"
+      },
+      {
+        "name": "The Zero-Halo Rule",
+        "body": "Never use decorative box shadows or backdrop blur over workspace regions; use 1px border shifts and 2px solid #1d4ed8 focus rings for interactive clarity.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do keep all fonts and assets 100% local with zero network requests.",
+      "Do display exact byte counts alongside KB and explicit PASS / FAIL states.",
+      "Do support every operation via keyboard shortcuts."
+    ],
+    "donts": [
+      "Don't fake a pass when output violates KB or pixel bounds.",
+      "Don't add decorative gradients, eyebrow kickers, or remote web fonts.",
+      "Don't show irrelevant Photo options when Signature mode is active."
+    ]
+  }
+}
