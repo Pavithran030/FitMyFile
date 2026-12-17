@@ -6,50 +6,81 @@ on:
       - "v*"
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
 
 jobs:
-  build-windows-release:
-    runs-on: windows-latest
+  validate-tag:
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "24"
-          cache: npm
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-      - run: npm ci
-      - run: cargo test --workspace --release
-      - run: npm test
-      - uses: tauri-apps/tauri-action@v0
+      - name: Check that the tag matches the app version
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          tagName: ${{ github.ref_name }}
-          releaseName: "FitMyFile ${{ github.ref_name }}"
-          releaseBody: "Offline Windows desktop release. See SHA256SUMS.txt for installer checksums."
-          releaseDraft: true
-          prerelease: ${{ contains(github.ref_name, '-') }}
-          args: --bundles nsis
-      - name: Generate SHA256SUMS
-        shell: pwsh
+          TAG: ${{ github.ref_name }}
         run: |
-          $installers = Get-ChildItem -Path "target/release/bundle/nsis/*.exe", "src-tauri/target/release/bundle/nsis/*.exe" -ErrorAction SilentlyContinue
-          if (-not $installers) {
-            throw "No NSIS installer .exe found under target/release/bundle/nsis or src-tauri/target/release/bundle/nsis."
-          }
-          $lines = $installers | ForEach-Object {
-            $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
-            "$hash  $($_.Name)"
-          }
-          Set-Content -Path SHA256SUMS.txt -Value $lines -Encoding utf8
-      - uses: softprops/action-gh-release@v2
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          version=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          if [[ "$TAG" != "v$version" && "$TAG" != "v$version"-?* ]]; then
+            echo "::error::Tag $TAG must match app version $version, with an optional prerelease suffix."
+            exit 1
+          fi
+
+  build:
+    needs: validate-tag
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
         with:
-          tag_name: ${{ github.ref_name }}
-          draft: true
-          prerelease: ${{ contains(github.ref_name, '-') }}
-          files: |
-            SHA256SUMS.txt
+          name: fitmyfile-windows-x64
+          path: release-assets
+      - name: Verify downloaded release files
+        working-directory: release-assets
+        run: sha256sum --check --strict SHA256SUMS.txt
+      - name: Publish GitHub Release
+        working-directory: release-assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          assets=( *.exe *.msi *.zip SHA256SUMS.txt )
+          if state=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null); then
+            if [[ "$state" == false ]]; then
+              published_assets=$(gh release view "$TAG" --json assets --jq '.assets[].name')
+              for asset in "${assets[@]}"; do
+                if ! grep -Fxq -- "$asset" <<< "$published_assets"; then
+                  echo "::error::The published release is missing $asset."
+                  exit 1
+                fi
+              done
+              gh release view "$TAG" --json url --jq .url
+              exit 0
+            fi
+          else
+            prerelease=()
+            if [[ "$TAG" == *-* ]]; then
+              prerelease=(--prerelease)
+            fi
+            gh release create "$TAG" --verify-tag --draft "${prerelease[@]}" \
+              --title "FitMyFile $TAG" --notes-file - <<'NOTES'
+          FitMyFile for Windows 10 and 11 (64-bit).
+
+          - **Setup EXE** (`*-setup.exe`) is the standard installer.
+          - **Windows Installer** (`*.msi`) is an alternative installer.
+          - **Portable ZIP** (`*-portable.zip`) contains `fitmyfile.exe`. Extract the ZIP before running it.
+
+          FitMyFile processes files offline. Windows may need internet to install WebView2 during setup if the runtime is missing. The portable copy requires WebView2 to be installed already.
+
+          `SHA256SUMS.txt` lists the SHA-256 hashes for all three downloads.
+          NOTES
+          fi
+          gh release upload "$TAG" "${assets[@]}" --clobber
+          gh release edit "$TAG" --draft=false

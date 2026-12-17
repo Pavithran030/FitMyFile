@@ -4,6 +4,20 @@ A free, open-source, offline desktop app that prepares photographs and handwritt
 
 **Your files never leave your computer.** All file detection, orientation correction, cropping, resizing, compression solving, compliance checking, and profile storage execute locally with zero network requests, zero remote fonts, and zero telemetry.
 
+## Download for Windows
+
+Open the [latest GitHub Release](https://github.com/Pavithran030/FitMyFile/releases/latest) and choose a file under **Assets**. The packages support 64-bit Windows 10 and 11.
+
+| Download | How to use it |
+| --- | --- |
+| `FitMyFile_*_x64-setup.exe` | Run this installer for a standard installation. |
+| `FitMyFile_*_x64_en-US.msi` | Use this alternative when you need a Windows Installer package. |
+| `FitMyFile_*_x64-portable.zip` | Extract the ZIP, then run `fitmyfile.exe` from the extracted folder. |
+
+FitMyFile processes files offline. If Microsoft Edge WebView2 is missing, the installers may download it during setup. The portable app requires WebView2 to be installed already.
+
+To verify a download, run `Get-FileHash -Algorithm SHA256 -LiteralPath '<downloaded filename>'` in PowerShell and compare the hash with the entry in `SHA256SUMS.txt`.
+
 ## Implemented Capabilities (v1.0)
 
 - **Document Type Filtering (F1):** Switch between **Photo** and **Signature** so only relevant options appear (photo background matte vs. signature paper cleanup, ink threshold, baseline guide, and optional transparent PNG).
@@ -54,9 +68,12 @@ npm run typecheck
 npm test
 npm run build
 
-# Build Windows desktop app & NSIS installer
-npx tauri build --bundles nsis
+# Build both Windows installers, then stage all downloads and checksums
+npm run tauri -- build -- --locked
+./.github/scripts/stage-windows-release.ps1
 ```
+
+The staged packages are written to `target/release-assets`. A pushed tag matching the app version (for example, `v1.0.0`) runs CI and publishes a GitHub Release after all packages are uploaded. A suffix such as `-rc.3` marks the release as a prerelease.
 
 ## Documentation & Policies
 
