@@ -8,7 +8,7 @@ use fitmyfile_core::model::{
     SizeSpec, Unit,
 };
 use fitmyfile_core::profiles::{delete_profile_at, list_profiles_at, save_profile_at};
-use fitmyfile_core::{export_job, inspect_file, preview_job};
+use fitmyfile_core::{export_job, inspect_file, preview_job, write_new_export};
 use image::GenericImageView;
 use tempfile::TempDir;
 
@@ -26,6 +26,22 @@ fn fixture(name: &str) -> PathBuf {
     let p = fixtures_dir().join(name);
     assert!(p.exists(), "Missing fixture: {}", p.display());
     p
+}
+
+#[test]
+fn repeated_exports_preserve_existing_files() {
+    let folder = TempDir::new().unwrap();
+    let original = folder.path().join("report-fitmyfile.pdf");
+    fs::write(&original, b"original").unwrap();
+
+    let first = write_new_export(folder.path(), "report-fitmyfile.pdf", b"first copy").unwrap();
+    let second = write_new_export(folder.path(), "report-fitmyfile.pdf", b"second copy").unwrap();
+    assert_eq!(first.file_name().unwrap(), "report-fitmyfile (2).pdf");
+    assert_eq!(second.file_name().unwrap(), "report-fitmyfile (3).pdf");
+    assert_eq!(fs::read(original).unwrap(), b"original");
+    assert_eq!(fs::read(first).unwrap(), b"first copy");
+    assert_eq!(fs::read(second).unwrap(), b"second copy");
+    assert!(write_new_export(folder.path(), "../report.pdf", b"outside").is_err());
 }
 
 #[test]

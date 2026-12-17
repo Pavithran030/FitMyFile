@@ -80,8 +80,6 @@ vi.mock('../api/backend', () => ({
   listProfiles: vi.fn(async () => builtInProfiles),
   saveProfile: vi.fn(async (p) => [...builtInProfiles, p]),
   deleteProfile: vi.fn(async () => builtInProfiles),
-  pickImagePaths: vi.fn(async () => []),
-  pickSaveDestination: vi.fn(async () => 'C:\\tmp\\out.jpg'),
   subscribeNativeDragDrop: vi.fn(async () => () => {}),
 }));
 

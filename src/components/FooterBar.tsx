@@ -51,7 +51,7 @@ export function FooterBar({
         className="flex items-center gap-2.5 min-w-0 text-xs overflow-hidden"
       >
         {!activeFile ? (
-          <span className="text-ink-muted">Add a photo or signature to begin</span>
+          null
         ) : (
           <>
             <span className="font-measure text-ink truncate">
@@ -105,7 +105,7 @@ export function FooterBar({
           className="px-3.5 py-1.5 text-xs font-medium rounded bg-pass hover:bg-emerald-800 text-white disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5 cursor-pointer"
         >
           <Download className="w-3.5 h-3.5" aria-hidden="true" />
-          Export File...
+          Export file
         </button>
       )}
     </footer>

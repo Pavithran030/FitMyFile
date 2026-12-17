@@ -1,6 +1,16 @@
 # FitMyFile User Guide
 
-FitMyFile prepares personal photographs and handwritten signatures completely offline for online application portals.
+FitMyFile prepares photos, handwritten signatures, and PDFs offline for application portals.
+
+## Resize a PDF
+
+Open **PDF** and add a document, or drop a PDF onto the app. Choose the page DPI and maximum JPEG quality. Set a **Maximum KB** to let FitMyFile reduce quality at the selected DPI, or set a **Minimum KB** to add padding when needed. Click **Prepare PDF** to check the actual output size, then **Export PDF**. If the maximum cannot be reached, lower the DPI.
+
+The exported PDF preserves page order and physical page sizes. Pages are flattened to images, so searchable text, links, and editable forms are removed. Open an unlocked copy of a password-protected PDF.
+
+## Set the export folder
+
+Open **Settings** using the gear icon and choose an **Export folder**. The desktop app starts with your Downloads folder and remembers your selection across launches. Repeated exports use numbered filenames.
 
 ## Step-by-Step Workflow
 
@@ -32,7 +42,7 @@ FitMyFile prepares personal photographs and handwritten signatures completely of
 
 ### 4. Export & Profiles
 - Review the **Compliance Check** table (`Pixel dimensions`, `File size`, `Output format`, `Metadata privacy`).
-- Click **Export File...** (`Ctrl + S`) and choose a destination filename. FitMyFile never overwrites your original file and refuses to fake a passing export when a check fails.
+- Click **Export file** (`Ctrl + S`) to save to your default export folder. Check the result shown on the Export screen.
 - To reuse a configuration across sessions, click **+ Save current** in the **Profile** section, give the preset a name, and save it locally.
 
 ## Keyboard Shortcuts

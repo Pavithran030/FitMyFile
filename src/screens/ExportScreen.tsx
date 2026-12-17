@@ -3,7 +3,6 @@ import {
   CheckCircle2,
   Download,
   Loader2,
-  ShieldCheck,
 } from 'lucide-react';
 import type { WorkspaceFile } from '../store/useAppStore';
 import type { ConflictAction, FitError, ValidationStatus } from '../types/job';
@@ -99,9 +98,6 @@ export function ExportScreen({
           <div className="px-4 py-3 bg-rail border-b border-hairline flex items-center justify-between gap-2">
             <div>
               <h1 className="text-sm font-semibold text-ink">Compliance Check</h1>
-              <p className="text-[11px] text-ink-secondary">
-                Verified directly from the encoded output bytes before writing to disk.
-              </p>
             </div>
             {status === 'processing' ? (
               <span className="inline-flex items-center gap-1.5 text-xs text-cobalt">
@@ -200,12 +196,8 @@ export function ExportScreen({
               ) : (
                 <Download className="w-3.5 h-3.5" aria-hidden="true" />
               )}
-              {lastExport ? 'Export Another Copy...' : 'Export File...'}
+              {lastExport ? 'Export another copy' : 'Export file'}
             </button>
-            <p className="text-[11px] text-ink-muted flex items-center gap-1.5">
-              <ShieldCheck className="w-3.5 h-3.5 text-pass shrink-0" aria-hidden="true" />
-              <span>Saves to a new path; source file stays untouched.</span>
-            </p>
           </div>
         </div>
       </div>

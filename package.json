@@ -1,11 +1,13 @@
 {
   "name": "fitmyfile",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "license": "AGPL-3.0-only",
   "scripts": {
+    "predev": "node scripts/stage-pdf-assets.mjs",
     "dev": "vite --port 1420 --strictPort",
+    "prebuild": "node scripts/stage-pdf-assets.mjs",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --port 4173",
     "test": "vitest run",
@@ -17,6 +19,8 @@
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-dialog": "^2.9.0",
     "lucide-react": "^1.93.0",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-easy-crop": "^6.2.5",

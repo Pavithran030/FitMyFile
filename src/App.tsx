@@ -1,14 +1,16 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 
 import {
+  getDownloadsFolder,
   isTauriRuntime,
-  pickImagePaths,
-  pickSaveDestination,
+  pickFilePaths,
   subscribeNativeDragDrop,
 } from './api/backend';
+import type { PdfInput } from './api/pdfFiles';
 import { FilesRail } from './components/FilesRail';
 import { FooterBar } from './components/FooterBar';
 import { InspectorPanel } from './components/InspectorPanel';
+import { SettingsDialog } from './components/SettingsDialog';
 import { ShortcutsDialog } from './components/ShortcutsDialog';
 import { StepHeader } from './components/StepHeader';
 import { CustomiseScreen } from './screens/CustomiseScreen';
@@ -18,6 +20,10 @@ import { OutputScreen } from './screens/OutputScreen';
 import { useAppStore } from './store/useAppStore';
 import type { WorkflowStep } from './types/job';
 import { buildSuggestedOutputFilename } from './utils/units';
+
+const PdfScreen = lazy(() => import('./screens/PdfScreen'));
+const exportFolderKey = 'fitmyfile.export-folder';
+const accepts = '.jpg,.jpeg,.png,.webp,.bmp,.gif,.tif,.tiff,.pdf,image/*,application/pdf';
 
 export function App() {
   const {
@@ -70,6 +76,56 @@ export function App() {
   const browserPickerRef = useRef<HTMLInputElement>(null);
   const inTauri = isTauriRuntime();
   const activeFile = files.find((f) => f.id === activeFileId) ?? null;
+  const [pdfMode, setPdfMode] = useState(false);
+  const [pdfFiles, setPdfFiles] = useState<PdfInput[]>([]);
+  const [selectedPdf, setSelectedPdf] = useState<string | null>(null);
+  const pdfCount = useRef(0);
+  const activePdf = pdfFiles.find((file) => file.id === selectedPdf) ?? pdfFiles[0] ?? null;
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [downloads, setDownloads] = useState<string | null>(null);
+  const [customFolder, setCustomFolder] = useState(() => inTauri ? localStorage.getItem(exportFolderKey) : null);
+  const exportFolder = customFolder ?? downloads;
+  const openSettings = useCallback(() => setSettingsOpen(true), []);
+
+  useEffect(() => {
+    if (inTauri) void getDownloadsFolder().then(setDownloads).catch(() => {});
+  }, [inTauri]);
+
+  function saveFolder(folder: string) {
+    localStorage.setItem(exportFolderKey, folder);
+    setCustomFolder(folder);
+  }
+
+  const addPdfs = useCallback((sources: (string | File)[]) => {
+    const added = sources.map((source) => ({
+      id: String(++pdfCount.current),
+      name: typeof source === 'string' ? source.split(/[/\\]/).at(-1) || 'Document.pdf' : source.name,
+      source,
+    }));
+    setPdfFiles((current) => [...current, ...added]);
+    setSelectedPdf(added[0].id);
+    setPdfMode(true);
+  }, []);
+
+  const routeNativeFiles = useCallback((paths: string[]) => {
+    const pdfs = paths.filter((path) => /\.pdf$/i.test(path));
+    const images = paths.filter((path) => !/\.pdf$/i.test(path));
+    if (images.length) void addFilePaths(images);
+    if (pdfs.length) addPdfs(pdfs);
+    else if (images.length) setPdfMode(false);
+  }, [addFilePaths, addPdfs]);
+
+  const routeBrowserFiles = useCallback((list: FileList) => {
+    const pdfs: File[] = [];
+    const images: File[] = [];
+    for (const file of list) {
+      if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) pdfs.push(file);
+      else images.push(file);
+    }
+    if (images.length) void addBrowserFileList(images);
+    if (pdfs.length) addPdfs(pdfs);
+    else if (images.length) setPdfMode(false);
+  }, [addBrowserFileList, addPdfs]);
 
   useEffect(() => {
     void loadProfiles();
@@ -78,44 +134,46 @@ export function App() {
   useEffect(() => {
     if (!inTauri) return;
     let unlisten: (() => void) | undefined;
+    let disposed = false;
     void subscribeNativeDragDrop(
-      (paths) => {
-        void addFilePaths(paths);
-      },
+      routeNativeFiles,
       (hovering) => setDragActive(hovering),
     ).then((fn) => {
-      unlisten = fn;
+      if (disposed) fn();
+      else unlisten = fn;
     });
     return () => {
+      disposed = true;
       unlisten?.();
     };
-  }, [inTauri, addFilePaths, setDragActive]);
+  }, [inTauri, routeNativeFiles, setDragActive]);
 
   const handleAddFiles = useCallback(async () => {
     if (inTauri) {
-      const paths = await pickImagePaths();
-      if (paths.length > 0) {
-        await addFilePaths(paths);
-      }
+      const paths = await pickFilePaths(pdfMode);
+      routeNativeFiles(paths);
     } else {
       browserPickerRef.current?.click();
     }
-  }, [inTauri, addFilePaths]);
+  }, [inTauri, pdfMode, routeNativeFiles]);
 
   const handleExport = useCallback(async () => {
-    if (!activeFile || !activeFile.preview?.validation.passed) return;
+    if (!activeFile?.preview?.validation.passed || useAppStore.getState().exporting) return;
+    if (inTauri && !exportFolder) {
+      openSettings();
+      return;
+    }
     const defaultName = buildSuggestedOutputFilename(
       activeFile.inspection.fileName,
       activeFile.job.output.format,
     );
-    const destination = await pickSaveDestination(defaultName, activeFile.job.output.format);
-    if (!destination) return;
-    await exportActiveFile(destination);
-  }, [activeFile, exportActiveFile]);
+    await exportActiveFile(inTauri ? exportFolder! : defaultName);
+  }, [activeFile, exportActiveFile, exportFolder, inTauri, openSettings]);
 
   // Global keyboard shortcuts (every action works from the keyboard)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (settingsOpen) return;
       const target = e.target as HTMLElement | null;
       const inEditable =
         target?.tagName === 'INPUT' ||
@@ -128,6 +186,7 @@ export function App() {
         void handleAddFiles();
         return;
       }
+      if (pdfMode) return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
         e.preventDefault();
         void handleExport();
@@ -183,6 +242,8 @@ export function App() {
     showShortcuts,
     compareOriginal,
     previewZoom,
+    pdfMode,
+    settingsOpen,
     handleAddFiles,
     handleExport,
     setStep,
@@ -211,7 +272,7 @@ export function App() {
     e.preventDefault();
     setDragActive(false);
     if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-      void addBrowserFileList(e.dataTransfer.files);
+      routeBrowserFiles(e.dataTransfer.files);
     }
   };
 
@@ -226,12 +287,12 @@ export function App() {
         ref={browserPickerRef}
         type="file"
         multiple
-        accept=".jpg,.jpeg,.png,.webp,.bmp,.gif,.tif,.tiff,image/*"
+        accept={accepts}
         aria-label="Add files from computer"
         className="sr-only"
         onChange={(e) => {
           if (e.target.files && e.target.files.length > 0) {
-            void addBrowserFileList(e.target.files);
+            routeBrowserFiles(e.target.files);
             e.target.value = '';
           }
         }}
@@ -240,11 +301,31 @@ export function App() {
       <StepHeader
         step={step}
         hasActiveFile={Boolean(activeFile)}
+        pdfMode={pdfMode}
+        onChangeMode={setPdfMode}
         onSelectStep={setStep}
+        onOpenSettings={openSettings}
         onOpenShortcuts={() => setShowShortcuts(true)}
       />
 
-      <div className="flex-1 min-h-0 flex flex-col md:flex-row overflow-y-auto md:overflow-hidden">
+      {(pdfMode || pdfFiles.length > 0) && (
+        <Suspense fallback={pdfMode ? <p role="status" className="p-4 text-sm">Loading PDF tools…</p> : null}>
+          <PdfScreen
+            files={pdfFiles}
+            activeFile={activePdf}
+            visible={pdfMode}
+            dragActive={dragActive}
+            desktop={inTauri}
+            folder={exportFolder}
+            onAdd={() => void handleAddFiles()}
+            onSelect={setSelectedPdf}
+            onRemove={(id) => setPdfFiles((current) => current.filter((file) => file.id !== id))}
+            onSettings={openSettings}
+          />
+        </Suspense>
+      )}
+
+      <div className={pdfMode ? 'hidden' : 'flex-1 min-h-0 flex flex-col md:flex-row overflow-y-auto md:overflow-hidden'}>
         <FilesRail
           files={files}
           activeFileId={activeFileId}
@@ -267,7 +348,7 @@ export function App() {
               isTauri={inTauri}
               onDismissError={clearGlobalError}
               onPickNativeFiles={() => void handleAddFiles()}
-              onDropBrowserFiles={(list) => void addBrowserFileList(list)}
+              onDropBrowserFiles={routeBrowserFiles}
               onContinue={nextStep}
             />
           ) : step === 2 ? (
@@ -316,16 +397,26 @@ export function App() {
         />
       </div>
 
-      <FooterBar
-        step={step}
-        activeFile={activeFile}
-        exporting={exporting}
-        onBack={prevStep}
-        onNext={nextStep}
-        onExport={() => void handleExport()}
-      />
+      {!pdfMode && (
+        <FooterBar
+          step={step}
+          activeFile={activeFile}
+          exporting={exporting}
+          onBack={prevStep}
+          onNext={nextStep}
+          onExport={() => void handleExport()}
+        />
+      )}
 
       <ShortcutsDialog open={showShortcuts} onClose={() => setShowShortcuts(false)} />
+      <SettingsDialog
+        open={settingsOpen}
+        isDesktop={inTauri}
+        folder={exportFolder}
+        downloads={downloads}
+        onChange={saveFolder}
+        onClose={() => setSettingsOpen(false)}
+      />
     </div>
   );
 }

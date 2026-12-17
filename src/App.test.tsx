@@ -1,8 +1,9 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import App from './App';
+import { exportJob, isTauriRuntime } from './api/backend';
 import { useAppStore } from './store/useAppStore';
 import { createDefaultJob, type FileInspection, type PreviewResult } from './types/job';
 
@@ -60,7 +61,7 @@ const passPreview: PreviewResult = {
 };
 
 vi.mock('./api/backend', () => ({
-  isTauriRuntime: () => false,
+  isTauriRuntime: vi.fn(() => false),
   normalizeFitError: (e: unknown) => e,
   inspectFile: vi.fn(async () => sampleInspection),
   inspectBrowserFiles: vi.fn(async (files: File[]) => {
@@ -98,13 +99,16 @@ vi.mock('./api/backend', () => ({
   ]),
   saveProfile: vi.fn(async () => []),
   deleteProfile: vi.fn(async () => []),
-  pickImagePaths: vi.fn(async () => []),
-  pickSaveDestination: vi.fn(async () => 'id_photo-fitmyfile.jpg'),
+  pickFilePaths: vi.fn(async () => []),
+  getDownloadsFolder: vi.fn(async () => 'C:\\Users\\Test\\Downloads'),
+  pickExportFolder: vi.fn(async () => 'C:\\Exports'),
   subscribeNativeDragDrop: vi.fn(async () => () => {}),
 }));
 
 describe('FitMyFile App UI', () => {
   beforeEach(() => {
+    vi.mocked(isTauriRuntime).mockReturnValue(false);
+    localStorage.clear();
     useAppStore.setState({
       step: 1,
       preferredMode: 'photo',
@@ -122,16 +126,40 @@ describe('FitMyFile App UI', () => {
     });
   });
 
+  it('remembers the desktop export folder and uses it for later image exports', async () => {
+    vi.mocked(isTauriRuntime).mockReturnValue(true);
+    const user = userEvent.setup();
+    const current = render(<App />);
+    await user.click(screen.getByRole('button', { name: 'Settings' }));
+    expect(await screen.findByText('C:\\Users\\Test\\Downloads')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Choose folder' }));
+    expect(await screen.findByText('C:\\Exports')).toBeInTheDocument();
+
+    current.unmount();
+    render(<App />);
+    await user.click(screen.getByRole('button', { name: 'Settings' }));
+    expect(await screen.findByText('C:\\Exports')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Close settings' }));
+
+    await act(async () => useAppStore.getState().addFilePaths(['id_photo.jpg']));
+    await user.keyboard('{Control>}s{/Control}');
+    await waitFor(() => expect(exportJob).toHaveBeenCalledWith(
+      sampleInspection.path,
+      expect.any(Object),
+      'C:\\Exports',
+    ));
+  });
+
   it('switches Photo and Signature options (F1) cleanly', async () => {
     const user = userEvent.setup();
     render(<App />);
 
-    expect(screen.getByText(/Drop a photo here to prepare it/i)).toBeInTheDocument();
+    expect(screen.getByText(/Drop a photo here/i)).toBeInTheDocument();
 
     const sigRadio = screen.getByRole('radio', { name: /Signature/i });
     await user.click(sigRadio);
 
-    expect(screen.getByText(/Drop a signature here to prepare it/i)).toBeInTheDocument();
+    expect(screen.getByText(/Drop a signature here/i)).toBeInTheDocument();
   });
 
   it('displays explicit error code and fix for unsupported files (F2)', async () => {

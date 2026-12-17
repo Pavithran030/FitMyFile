@@ -1,6 +1,6 @@
 # FitMyFile
 
-A free, open-source, offline desktop app that prepares photographs and handwritten signatures for online applications on Windows 10 and Windows 11.
+A free, open-source, offline desktop app that prepares photographs, handwritten signatures, and PDFs for online applications on Windows 10 and Windows 11.
 
 **Your files never leave your computer.** All file detection, orientation correction, cropping, resizing, compression solving, compliance checking, and profile storage execute locally with zero network requests, zero remote fonts, and zero telemetry.
 
@@ -18,7 +18,7 @@ FitMyFile processes files offline. If Microsoft Edge WebView2 is missing, the in
 
 To verify a download, run `Get-FileHash -Algorithm SHA256 -LiteralPath '<downloaded filename>'` in PowerShell and compare the hash with the entry in `SHA256SUMS.txt`.
 
-## Implemented Capabilities (v1.0)
+## Features
 
 - **Document Type Filtering (F1):** Switch between **Photo** and **Signature** so only relevant options appear (photo background matte vs. signature paper cleanup, ink threshold, baseline guide, and optional transparent PNG).
 - **Magic-Byte Inspection (F2):** Open files via native picker (`Ctrl+O`) or drag-and-drop. Reads header magic bytes rather than trusting filename extensions, enforces byte (100 MB) and pixel (100 MP / 16,384 px) bomb limits, and surfaces structured errors (`UNSUPPORTED_TYPE`, `CORRUPT_FILE`, `TOO_LARGE`, `TARGET_UNREACHABLE`, `WRITE_FAILED`) with concrete fixes.
@@ -29,6 +29,8 @@ To verify a download, run `Get-FileHash -Algorithm SHA256 -LiteralPath '<downloa
   - **PNG:** Losslessly optimizes with `oxipng`, falls back to `imagequant` palette quantization (`256` -> `16` colors) when over `maxKB`, and recommends switching to JPG or resizing when a photographic PNG cannot meet tight KB limits.
 - **Honest Compliance Check (F7):** Verifies exact pixel dimensions, DPI, KB/byte count, format, and EXIF/GPS metadata stripping before writing. Refuses to overwrite original source files or fake a pass when targets cannot be met.
 - **Persistent Local Profiles (F8):** Built-in starter profiles plus custom saved profiles stored locally as schema-versioned JSON (`profiles.json`, `"schema": 1`).
+- **PDF Resizing:** Set page DPI and a maximum file size, or add padding to meet a minimum size. The output preserves page order and physical page sizes and contains flattened page images.
+- **Default Export Folder:** Save photos, signatures, and PDFs to Downloads or a folder selected in Settings. Repeated exports receive numbered filenames.
 - **Keyboard Operability:** Full keyboard navigation (`Ctrl+O`, `Ctrl+S`, `Alt+1..4`, `[`/`]`, `H`/`V`, `0`, `Space`, `Z`, `?`).
 
 ## Architecture
@@ -73,7 +75,7 @@ npm run tauri -- build -- --locked
 ./.github/scripts/stage-windows-release.ps1
 ```
 
-The staged packages are written to `target/release-assets`. A pushed tag matching the app version (for example, `v1.0.0`) runs CI and publishes a GitHub Release after all packages are uploaded. A suffix such as `-rc.3` marks the release as a prerelease.
+The staged packages are written to `target/release-assets/<version>`. A pushed tag matching the app version (for example, `v1.1.0`) runs CI and publishes a GitHub Release after all packages are uploaded. A suffix such as `-rc.3` marks the release as a prerelease.
 
 ## Documentation & Policies
 

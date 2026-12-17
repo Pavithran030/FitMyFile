@@ -16,6 +16,8 @@ pub fn run() {
             commands::list_profiles,
             commands::save_profile,
             commands::delete_profile,
+            commands::pdf::read_pdf,
+            commands::pdf::save_pdf,
         ])
         .run(tauri::generate_context!())
         .expect("error while running FitMyFile");

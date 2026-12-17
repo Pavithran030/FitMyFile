@@ -6,6 +6,8 @@ use fitmyfile_core::model::{ExportResult, FileInspection, Job, PreviewResult, Pr
 use fitmyfile_core::DecodedImageCache;
 use tauri::State;
 
+pub mod pdf;
+
 #[tauri::command]
 pub async fn inspect_file(
     cache: State<'_, Arc<DecodedImageCache>>,
@@ -48,7 +50,7 @@ pub async fn export(
 ) -> Result<ExportResult, FitError> {
     let cache = Arc::clone(&cache);
     tauri::async_runtime::spawn_blocking(move || {
-        cache.export_job(&PathBuf::from(path), &job, &PathBuf::from(destination))
+        cache.export_job_to_folder(&PathBuf::from(path), &job, &PathBuf::from(destination))
     })
     .await
     .map_err(|_| {

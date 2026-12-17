@@ -1,13 +1,13 @@
 import { invoke } from '@tauri-apps/api/core';
+import { downloadDir } from '@tauri-apps/api/path';
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
-import { open, save } from '@tauri-apps/plugin-dialog';
+import { open } from '@tauri-apps/plugin-dialog';
 
 import type {
   ExportResult,
   FileInspection,
   FitError,
   Job,
-  OutputFormat,
   PreviewResult,
   Profile,
 } from '../types/job';
@@ -58,16 +58,16 @@ export function normalizeFitError(err: unknown): FitError {
   };
 }
 
-export async function pickImagePaths(): Promise<string[]> {
+export async function pickFilePaths(pdfMode: boolean): Promise<string[]> {
   if (!isTauriRuntime()) return [];
+  const images = ['jpg', 'jpeg', 'png', 'webp', 'bmp', 'gif', 'tiff', 'tif'];
+  const pdfFilter = { name: 'PDF documents', extensions: ['pdf'] };
+  const supportedFilter = { name: 'Supported files', extensions: [...images, 'pdf'] };
   const selected = await open({
     multiple: true,
-    title: 'Add photo or signature files',
+    title: 'Add files',
     filters: [
-      {
-        name: 'Images (JPG, PNG, WebP, BMP, GIF, TIFF)',
-        extensions: ['jpg', 'jpeg', 'png', 'webp', 'bmp', 'gif', 'tiff', 'tif'],
-      },
+      ...(pdfMode ? [pdfFilter, supportedFilter] : [supportedFilter, pdfFilter]),
       { name: 'All files', extensions: ['*'] },
     ],
   });
@@ -75,19 +75,11 @@ export async function pickImagePaths(): Promise<string[]> {
   return Array.isArray(selected) ? selected : [selected];
 }
 
-export async function pickSaveDestination(
-  defaultFileName: string,
-  format: OutputFormat,
-): Promise<string | null> {
-  if (!isTauriRuntime()) return defaultFileName;
-  const label = format === 'jpg' ? 'JPEG Image' : 'PNG Image';
-  const ext = format === 'jpg' ? ['jpg', 'jpeg'] : ['png'];
-  const selected = await save({
-    title: 'Export prepared file',
-    defaultPath: defaultFileName,
-    filters: [{ name: label, extensions: ext }],
-  });
-  return selected ?? null;
+export const getDownloadsFolder = downloadDir;
+
+export async function pickExportFolder(defaultPath?: string): Promise<string | null> {
+  const selected = await open({ directory: true, title: 'Choose export folder', defaultPath });
+  return typeof selected === 'string' ? selected : null;
 }
 
 export async function inspectFile(path: string): Promise<FileInspection> {

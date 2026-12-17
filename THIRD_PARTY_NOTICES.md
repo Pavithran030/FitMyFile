@@ -12,6 +12,8 @@ It incorporates or depends on open-source software components including:
 | react-easy-crop | Interactive crop viewport | MIT |
 | Tailwind CSS | Utility styling | MIT |
 | Lucide Icons | Vector UI icons | ISC |
+| PDF.js | Local PDF rendering | Apache-2.0 |
+| pdf-lib | PDF generation | MIT |
 | `image` | Image decoding & pixel representation | MIT / Apache-2.0 |
 | `fast_image_resize` | SIMD image resizing | MIT / Apache-2.0 |
 | `mozjpeg` | High-efficiency JPEG encoding | IJG / BSD-3-Clause / zlib |

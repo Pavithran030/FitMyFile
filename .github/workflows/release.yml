@@ -73,6 +73,8 @@ jobs:
               --title "FitMyFile $TAG" --notes-file - <<'NOTES'
           FitMyFile for Windows 10 and 11 (64-bit).
 
+          Resize photos, signatures, and PDFs offline, with adjustable resolution and a default export folder in Settings.
+
           - **Setup EXE** (`*-setup.exe`) is the standard installer.
           - **Windows Installer** (`*.msi`) is an alternative installer.
           - **Portable ZIP** (`*-portable.zip`) contains `fitmyfile.exe`. Extract the ZIP before running it.

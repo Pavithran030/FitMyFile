@@ -69,11 +69,6 @@ export function FilesRail({
             Signature
           </button>
         </div>
-        <p className="mt-1.5 text-[11px] text-ink-secondary leading-snug">
-          {preferredMode === 'photo'
-            ? 'Shows ID/passport dimensions, matte color, and EXIF privacy.'
-            : 'Shows ink cleanup, baseline guide, and optional transparent PNG.'}
-        </p>
       </div>
 
       {/* Files list */}
@@ -97,7 +92,7 @@ export function FilesRail({
         {files.length === 0 ? (
           <div className="px-2 py-4 text-xs text-ink-muted text-center border border-dashed border-hairline rounded bg-surface/60">
             <FileImage className="w-5 h-5 mx-auto mb-1.5 text-ink-muted" aria-hidden="true" />
-            No files loaded yet. Drop an image onto the canvas or click Add.
+            No files
           </div>
         ) : (
           files.map((item) => {

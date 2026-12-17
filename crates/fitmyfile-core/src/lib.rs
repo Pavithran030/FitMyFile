@@ -159,6 +159,75 @@ impl DecodedImageCache {
         let solved = solve_image(&entry.oriented, job)?;
         write_verified_export(&solved, destination)
     }
+
+    pub fn export_job_to_folder(
+        &self,
+        source_path: &Path,
+        job: &Job,
+        folder: &Path,
+    ) -> Result<ExportResult, FitError> {
+        let entry = self.get_or_load(source_path)?;
+        let solved = solve_image(&entry.oriented, job)?;
+        verify_export(&solved)?;
+        let stem = source_path
+            .file_stem()
+            .unwrap_or_default()
+            .to_string_lossy();
+        let extension = solved.format.extension();
+        let filename = format!("{stem}-fitmyfile.{extension}");
+        let destination = write_new_export(folder, &filename, &solved.bytes)?;
+        Ok(export_result(&solved, &destination))
+    }
+}
+
+/// Save an export atomically, choosing a new name even during concurrent exports.
+pub fn write_new_export(folder: &Path, filename: &str, bytes: &[u8]) -> Result<PathBuf, FitError> {
+    use std::io::{ErrorKind, Write};
+
+    let name = Path::new(filename);
+    let (Some(stem), Some(extension)) = (name.file_stem(), name.extension()) else {
+        return Err(FitError::write_failed(
+            "Invalid output filename.",
+            "Reopen the source file.",
+        ));
+    };
+    if name.file_name().and_then(|value| value.to_str()) != Some(filename)
+        || !folder.is_absolute()
+        || !folder.is_dir()
+    {
+        return Err(FitError::write_failed(
+            "The export folder or filename is invalid.",
+            "Choose an existing folder in Settings.",
+        ));
+    }
+    let write_error = |_| {
+        FitError::write_failed(
+            "Could not save the export.",
+            "Check available space or choose another folder in Settings.",
+        )
+    };
+    let mut file = tempfile::NamedTempFile::new_in(folder).map_err(write_error)?;
+    file.write_all(bytes).map_err(write_error)?;
+    for copy in 1..=10_000 {
+        let destination = if copy == 1 {
+            folder.join(name)
+        } else {
+            folder.join(format!(
+                "{} ({copy}).{}",
+                stem.to_string_lossy(),
+                extension.to_string_lossy()
+            ))
+        };
+        match file.persist_noclobber(&destination) {
+            Ok(_) => return Ok(destination),
+            Err(error) if error.error.kind() == ErrorKind::AlreadyExists => file = error.file,
+            Err(error) => return Err(write_error(error.error)),
+        }
+    }
+    Err(FitError::write_failed(
+        "No unused export filename is available.",
+        "Choose another folder in Settings.",
+    ))
 }
 
 fn check_not_same_path(source_path: &Path, destination: &Path) -> Result<(), FitError> {
@@ -186,10 +255,7 @@ fn check_not_same_path(source_path: &Path, destination: &Path) -> Result<(), Fit
     Ok(())
 }
 
-fn write_verified_export(
-    solved: &crate::solver::SolvedImage,
-    destination: &Path,
-) -> Result<ExportResult, FitError> {
+fn verify_export(solved: &crate::solver::SolvedImage) -> Result<(), FitError> {
     if !solved.validation.passed {
         if let Some(conflict) = &solved.validation.conflict {
             return Err(FitError::target_unreachable(
@@ -202,7 +268,14 @@ fn write_verified_export(
             "Review the validation details and adjust size or KB range.",
         ));
     }
+    Ok(())
+}
 
+fn write_verified_export(
+    solved: &crate::solver::SolvedImage,
+    destination: &Path,
+) -> Result<ExportResult, FitError> {
+    verify_export(solved)?;
     if let Some(parent) = destination.parent() {
         if !parent.as_os_str().is_empty() {
             fs::create_dir_all(parent).map_err(|_| {
@@ -242,11 +315,13 @@ fn write_verified_export(
         })?;
     }
 
-    let output_bytes = solved.bytes.len() as u64;
+    Ok(export_result(solved, destination))
+}
 
-    Ok(ExportResult {
+fn export_result(solved: &crate::solver::SolvedImage, destination: &Path) -> ExportResult {
+    ExportResult {
         output_path: destination.to_string_lossy().to_string(),
-        output_bytes,
+        output_bytes: solved.bytes.len() as u64,
         output_kb: format_kb(solved.bytes.len()),
         output_width: solved.width,
         output_height: solved.height,
@@ -256,7 +331,7 @@ fn write_verified_export(
         quantized_colors: solved.quantized_colors,
         padded: solved.padded,
         validation: solved.validation.clone(),
-    })
+    }
 }
 
 /// Inspect an input image file by reading its magic bytes, dimensions, and oriented preview.

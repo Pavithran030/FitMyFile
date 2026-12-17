@@ -56,7 +56,7 @@ export function formatKB(bytes: number): string {
   return `${(bytes / 1024).toFixed(1)} KB`;
 }
 
-export function buildSuggestedOutputFilename(sourceName: string, format: 'jpg' | 'png'): string {
+export function buildSuggestedOutputFilename(sourceName: string, format: 'jpg' | 'png' | 'pdf'): string {
   const dot = sourceName.lastIndexOf('.');
   const stem = dot > 0 ? sourceName.slice(0, dot) : sourceName;
   return `${stem}-fitmyfile.${format}`;

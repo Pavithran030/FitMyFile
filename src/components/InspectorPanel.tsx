@@ -77,19 +77,12 @@ export function InspectorPanel({
               <Bookmark className="w-3.5 h-3.5 text-cobalt" aria-hidden="true" />
               Saved Profiles
             </h2>
-            <p className="text-xs text-ink-secondary leading-relaxed">
-              Add a photo or signature on the left to adjust dimensions, KB limits, format, and
-              privacy, or choose a preset once your file is loaded.
-            </p>
           </div>
           <div className="space-y-1.5">
             {profiles.map((p) => (
               <div key={p.id} className="p-2 border border-hairline rounded bg-rail text-xs">
                 <div className="font-medium text-ink flex items-center justify-between gap-2">
                   <span className="truncate">{p.name}</span>
-                  <span className="text-[10px] font-measure text-ink-muted shrink-0">
-                    {p.builtIn ? 'Built-in' : 'Saved'}
-                  </span>
                 </div>
                 {p.description && (
                   <p className="text-[11px] text-ink-secondary mt-0.5">{p.description}</p>
@@ -308,7 +301,7 @@ export function InspectorPanel({
 
         {/* DPI row */}
         <div className="flex items-center justify-between gap-2 pt-0.5">
-          <label htmlFor="size-dpi" className="text-[11px] text-ink-secondary">
+          <label htmlFor="size-dpi" className="text-[11px] text-ink-secondary" title="With pixel units, DPI changes print density. With physical units, DPI also changes pixel dimensions.">
             Resolution (DPI)
           </label>
           <div className="flex items-center gap-1">
@@ -587,9 +580,6 @@ export function InspectorPanel({
           />
           <span>Strip EXIF, GPS, camera model, and timestamps</span>
         </label>
-        <p className="text-[11px] text-ink-muted leading-snug">
-          Only pixel dimensions and DPI density are stored. Original files are never changed.
-        </p>
       </section>
     </aside>
   );

@@ -18,7 +18,7 @@ By default (`stripMetadata: true`), FitMyFile removes EXIF, XMP, IPTC, GPS coord
 ## Local Storage
 
 - Saved presets/profiles are stored locally in a schema-versioned JSON file (`profiles.json`) inside your local application configuration directory.
-- Source files are never altered. Only the destination path you choose in the export dialog is written.
+- The desktop app stores your export-folder preference locally and saves new copies there. Your source files are never altered.
 
 ## Platform Note (WebView2)
 

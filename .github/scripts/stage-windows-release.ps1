@@ -1,5 +1,5 @@
 param(
-    [string]$OutputDirectory = 'target/release-assets'
+    [string]$OutputDirectory
 )
 
 $ErrorActionPreference = 'Stop'
@@ -7,6 +7,9 @@ $ErrorActionPreference = 'Stop'
 Push-Location (Join-Path $PSScriptRoot '../..')
 try {
     $config = Get-Content -LiteralPath 'src-tauri/tauri.conf.json' -Raw | ConvertFrom-Json
+    if (-not $OutputDirectory) {
+        $OutputDirectory = Join-Path 'target/release-assets' $config.version
+    }
     $metadata = cargo metadata --locked --no-deps --format-version 1
     if ($LASTEXITCODE -ne 0) {
         throw 'Could not resolve the Cargo target directory.'

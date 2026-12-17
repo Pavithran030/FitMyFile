@@ -5,7 +5,6 @@ import {
   CheckCircle2,
   FileUp,
   Loader2,
-  Shield,
   Upload,
   X,
 } from 'lucide-react';
@@ -54,7 +53,7 @@ export function InputScreen({
         ref={fileInputRef}
         type="file"
         multiple
-        accept=".jpg,.jpeg,.png,.webp,.bmp,.gif,.tif,.tiff,image/*"
+        accept=".jpg,.jpeg,.png,.webp,.bmp,.gif,.tif,.tiff,.pdf,image/*,application/pdf"
         aria-label="Choose image files"
         className="sr-only"
         onChange={(e) => {
@@ -105,7 +104,7 @@ export function InputScreen({
           className="px-3.5 py-2.5 rounded border border-blue-200 bg-cobalt-tint text-cobalt text-xs flex items-center gap-2"
         >
           <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
-          <span>Inspecting file signature, pixel dimensions, and orientation locally...</span>
+          <span>Opening files…</span>
         </div>
       )}
 
@@ -123,11 +122,10 @@ export function InputScreen({
             </div>
 
             <h1 className="text-base font-semibold text-ink">
-              Drop a {preferredMode === 'photo' ? 'photo' : 'signature'} here to prepare it
+              Drop a {preferredMode === 'photo' ? 'photo' : 'signature'} here
             </h1>
             <p className="mt-1.5 text-xs text-ink-secondary max-w-md mx-auto leading-relaxed">
-              Accepts JPG, PNG, WebP, BMP, GIF, and TIFF up to 100 MB. File type is checked from
-              file contents, never by filename extension alone.
+              JPG, PNG, WebP, BMP, GIF, TIFF · up to 100 MB
             </p>
 
             <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
@@ -138,14 +136,10 @@ export function InputScreen({
                 className="px-4 py-2 text-xs font-medium rounded bg-cobalt hover:bg-cobalt-hover text-white inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
               >
                 <FileUp className="w-4 h-4" aria-hidden="true" />
-                Choose File...
+                Choose file
               </button>
             </div>
 
-            <div className="mt-6 pt-4 border-t border-hairline flex items-center justify-center gap-2 text-[11px] text-ink-muted">
-              <Shield className="w-3.5 h-3.5 text-pass shrink-0" aria-hidden="true" />
-              <span>Your files never leave your computer. Original files are never altered.</span>
-            </div>
           </div>
         </div>
       ) : (
@@ -221,7 +215,7 @@ export function InputScreen({
                 <dt className="text-ink-secondary">EXIF / GPS tags</dt>
                 <dd className="font-medium text-ink">
                   {activeFile.inspection.hasExifMetadata
-                    ? 'Present (stripped on export)'
+                    ? 'Present'
                     : 'None detected'}
                 </dd>
               </div>
