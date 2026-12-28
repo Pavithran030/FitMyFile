@@ -36,16 +36,30 @@ function PdfDocumentWorkspace({
 }: Pick<PdfScreenProps, 'visible' | 'desktop' | 'folder' | 'onSettings'> & { file: PdfInput }) {
   const [source, setSource] = useState<{ pdf: PDFDocumentProxy; bytes: number; thumbnail: string } | null>(null);
   const [dpi, setDpi] = useState('150');
-  const [quality, setQuality] = useState('75');
+  const [quality, setQuality] = useState('100');
+  const [enhance, setEnhance] = useState(true);
   const [minKb, setMinKb] = useState('');
   const [maxKb, setMaxKb] = useState('');
   const [result, setResult] = useState<PreparedPdf | null>(null);
+  const [previewUrl, setPreviewUrl] = useState('');
+  const [actualPixels, setActualPixels] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState('');
   const [error, setError] = useState('');
   const processing = useRef<AbortController | null>(null);
   const exportPending = useRef(false);
+
+  useEffect(() => {
+    if (!result) {
+      setPreviewUrl('');
+      setActualPixels(false);
+      return;
+    }
+    const url = URL.createObjectURL(result.preview);
+    setPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [result]);
 
   useEffect(() => {
     const lifecycle = new AbortController();
@@ -82,7 +96,7 @@ function PdfDocumentWorkspace({
     try {
       const output = await preparePdf(
         source.pdf,
-        { dpi: Number(dpi), quality: Number(quality), minKb: Number(minKb), maxKb: Number(maxKb) },
+        { dpi: Number(dpi), quality: Number(quality), enhance, minKb: Number(minKb), maxKb: Number(maxKb) },
         controller.signal,
         setProgress,
       );
@@ -141,13 +155,18 @@ function PdfDocumentWorkspace({
         <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-hairline px-4 py-3">
           <h1 className="min-w-0 truncate text-sm font-semibold" title={file.name}>{file.name}</h1>
           {source && <span className="text-xs text-ink-secondary">{source.pdf.numPages} {source.pdf.numPages === 1 ? 'page' : 'pages'} · {formatBytes(source.bytes)}</span>}
+          {result && (
+            <button type="button" onClick={() => setActualPixels((value) => !value)} aria-pressed={actualPixels} className="rounded border border-hairline px-2 py-1 text-xs hover:bg-bench">
+              {actualPixels ? 'Fit page' : '100% pixels'}
+            </button>
+          )}
         </div>
-        <div className="flex min-h-64 flex-1 items-center justify-center bg-rail p-4">
+        <div className={actualPixels ? 'min-h-64 max-h-[65vh] min-w-0 overflow-auto bg-rail p-4' : 'flex min-h-64 min-w-0 flex-1 items-center justify-center bg-rail p-4'}>
           {source ? (
             <img
-              src={result?.preview || source.thumbnail}
+              src={result ? previewUrl || source.thumbnail : source.thumbnail}
               alt={result ? 'First page of the prepared PDF' : 'First page of the original PDF'}
-              className="max-h-[65vh] max-w-full border border-hairline bg-surface object-contain shadow-sm"
+              className={actualPixels ? 'max-w-none border border-hairline bg-surface' : 'max-h-[65vh] max-w-full border border-hairline bg-surface object-contain shadow-sm'}
             />
           ) : !error && (
             <div role="status" className="flex items-center gap-2 text-sm text-ink-secondary">
@@ -167,7 +186,7 @@ function PdfDocumentWorkspace({
             <span>Max quality (%)</span>
             <input className={fieldStyle} type="number" min="10" max="100" value={quality} onChange={(e) => changeOption(setQuality, e.target.value)} />
           </label>
-          <label className="space-y-1 text-xs font-medium">
+          <label className="space-y-1 text-xs font-medium" title="Adds padding if the prepared file is below this size.">
             <span>Minimum KB</span>
             <input className={fieldStyle} type="number" min="0" step="any" placeholder="Optional" value={minKb} onChange={(e) => changeOption(setMinKb, e.target.value)} />
           </label>
@@ -175,9 +194,18 @@ function PdfDocumentWorkspace({
             <span>Maximum KB</span>
             <input className={fieldStyle} type="number" min="0" step="any" placeholder="Optional" value={maxKb} onChange={(e) => changeOption(setMaxKb, e.target.value)} />
           </label>
+          <label className="col-span-2 flex items-center gap-2 text-xs font-medium">
+            <input type="checkbox" checked={enhance} onChange={(event) => {
+              setEnhance(event.target.checked);
+              setResult(null);
+              setSaved('');
+              setError('');
+            }} />
+            Enhance text and image edges
+          </label>
         </fieldset>
         <p className="mt-3 text-xs leading-relaxed text-ink-secondary">
-          Pages become images. Searchable text, links, and editable forms are removed. A minimum size adds padding when needed.
+          100% quality uses lossless encoding if the size limit allows. Export flattens pages, removing searchable text, links, and editable forms.
         </p>
         <button type="button" onClick={() => void prepare()} disabled={!source || working} className={`${primaryButton} mt-4 w-full`}>
           {progress !== null ? `Processing ${progress} / ${source?.pdf.numPages}…` : 'Prepare PDF'}
@@ -185,7 +213,7 @@ function PdfDocumentWorkspace({
         {result && (
           <div className="mt-4 border-t border-hairline pt-3">
             <p aria-live="polite" className="text-sm font-semibold">{formatBytes(result.bytes.length)}</p>
-            <p className="mt-0.5 text-xs text-ink-secondary">Page 1 · {result.firstPageWidth} × {result.firstPageHeight} px · {result.quality}% quality</p>
+            <p className="mt-0.5 text-xs text-ink-secondary">Page 1 · {result.firstPageWidth} × {result.firstPageHeight} px · {result.encoding === 'png' ? 'Lossless' : `${result.quality}% quality (JPEG)`}</p>
             {result.sizeError && <p role="alert" className="mt-2 text-xs text-fail">{result.sizeError}</p>}
             <button type="button" onClick={() => void exportPdf()} disabled={saving || Boolean(result.sizeError)} className={`${primaryButton} mt-3 w-full`}>
               <Download className="size-4" aria-hidden="true" />

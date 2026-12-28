@@ -203,18 +203,21 @@ export async function previewBrowserJob(path: string, job: Job): Promise<Preview
   const objUrl = URL.createObjectURL(entry.file);
   try {
     const img = await loadImageElement(objUrl);
-    const rotTurns = Math.round((((job.crop.rotate % 360) + 360) % 360) / 90) % 4;
-    const baseW = rotTurns === 1 || rotTurns === 3 ? img.naturalHeight : img.naturalWidth;
-    const baseH = rotTurns === 1 || rotTurns === 3 ? img.naturalWidth : img.naturalHeight;
+    const radians = (job.crop.rotate + job.crop.fineRotate) * Math.PI / 180;
+    const cos = Math.abs(Math.cos(radians));
+    const sin = Math.abs(Math.sin(radians));
+    const baseW = Math.round(img.naturalWidth * cos + img.naturalHeight * sin);
+    const baseH = Math.round(img.naturalWidth * sin + img.naturalHeight * cos);
 
     const workCanvas = document.createElement('canvas');
     workCanvas.width = baseW;
     workCanvas.height = baseH;
     const wctx = workCanvas.getContext('2d');
-    if (wctx) {
+    if (!wctx) throw makeError('TOO_LARGE', 'Could not allocate the source canvas.', 'Try a smaller input image.');
+    {
       wctx.save();
       wctx.translate(baseW / 2, baseH / 2);
-      wctx.rotate((rotTurns * Math.PI) / 2);
+      wctx.rotate(radians);
       wctx.scale(job.crop.flipHorizontal ? -1 : 1, job.crop.flipVertical ? -1 : 1);
       wctx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
       wctx.restore();
@@ -224,7 +227,8 @@ export async function previewBrowserJob(path: string, job: Job): Promise<Preview
     outCanvas.width = targetW;
     outCanvas.height = targetH;
     const octx = outCanvas.getContext('2d');
-    if (octx) {
+    if (!octx) throw makeError('TOO_LARGE', 'Could not allocate the output canvas.', 'Reduce output dimensions.');
+    {
       if (!(job.output.format === 'png' && job.appearance.transparentBackground)) {
         octx.fillStyle = job.appearance.backgroundColor || '#FFFFFF';
         octx.fillRect(0, 0, targetW, targetH);
@@ -233,6 +237,7 @@ export async function previewBrowserJob(path: string, job: Job): Promise<Preview
       const sy = job.crop.height > 0 ? job.crop.y : 0;
       const sw = job.crop.width > 0 ? Math.min(job.crop.width, baseW - sx) : baseW;
       const sh = job.crop.height > 0 ? Math.min(job.crop.height, baseH - sy) : baseH;
+      if (job.appearance.grayscale) octx.filter = 'grayscale(1)';
       octx.drawImage(workCanvas, sx, sy, sw, sh, 0, 0, targetW, targetH);
     }
 
@@ -246,6 +251,10 @@ export async function previewBrowserJob(path: string, job: Job): Promise<Preview
       let hi = 100;
       let best = await canvasEncodeBlob(outCanvas, 'image/jpeg', 0.85);
       qUsed = 85;
+      if (maxB === null && best.length < minB) {
+        best = await canvasEncodeBlob(outCanvas, 'image/jpeg', 1);
+        qUsed = 100;
+      }
       if (maxB !== null) {
         best = await canvasEncodeBlob(outCanvas, 'image/jpeg', 0.1);
         qUsed = 10;
@@ -292,7 +301,7 @@ export async function previewBrowserJob(path: string, job: Job): Promise<Preview
               ? `${job.fileSize.minKB} - ${job.fileSize.maxKB} KB`
               : job.fileSize.maxKB
                 ? `<= ${job.fileSize.maxKB} KB`
-                : 'No KB limit',
+                : job.fileSize.minKB ? `>= ${job.fileSize.minKB} KB` : 'No KB limit',
           actual: `${(bytes.length / 1024).toFixed(1)} KB (${bytes.length} B)`,
           detail: passed
             ? 'Inside target KB range.'

@@ -4,7 +4,7 @@ FitMyFile prepares photos, handwritten signatures, and PDFs offline for applicat
 
 ## Resize a PDF
 
-Open **PDF** and add a document, or drop a PDF onto the app. Choose the page DPI and maximum JPEG quality. Set a **Maximum KB** to let FitMyFile reduce quality at the selected DPI, or set a **Minimum KB** to add padding when needed. Click **Prepare PDF** to check the actual output size, then **Export PDF**. If the maximum cannot be reached, lower the DPI.
+Open **PDF** and add a document, or drop a PDF onto the app. Choose the page DPI and maximum quality. At 100%, FitMyFile uses lossless PNG encoding. Lower settings use JPEG, and a **Maximum KB** allows FitMyFile to reduce quality at the selected DPI. **Enhance text and image edges** increases the local contrast of fine details. Higher DPI is particularly useful for PDFs with vector text and graphics. Low-resolution scans can look sharper, but missing detail cannot be recovered. Use **100% pixels** after preparing to inspect the actual output. Set a **Minimum KB** to add padding when needed, then **Export PDF**. If the maximum cannot be reached, lower the DPI.
 
 The exported PDF preserves page order and physical page sizes. Pages are flattened to images, so searchable text, links, and editable forms are removed. Open an unlocked copy of a password-protected PDF.
 

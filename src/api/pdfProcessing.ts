@@ -2,26 +2,29 @@ import { PDFDocument } from 'pdf-lib';
 import { getDocument, GlobalWorkerOptions, type PDFDocumentProxy, type PDFPageProxy } from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { MAX_PDF_BYTES } from './pdfFiles';
+import { sharpenPdfPixels, smoothEnlargedPdfImages } from './pdfEnhancement';
 
 GlobalWorkerOptions.workerSrc = workerUrl;
 
 export const PDF_MIN_DPI = 36;
 export const PDF_MAX_DPI = 600;
-const maxPagePixels = 24_000_000;
+const maxPagePixels = 40_000_000;
 
 export interface PdfOptions {
   dpi: number;
   quality: number;
+  enhance: boolean;
   minKb: number;
   maxKb: number;
 }
 
 export interface PreparedPdf {
   bytes: Uint8Array;
-  preview: string;
+  preview: Blob;
   firstPageWidth: number;
   firstPageHeight: number;
   quality: number;
+  encoding: 'png' | 'jpeg';
   sizeError: string | null;
 }
 
@@ -39,7 +42,7 @@ export function openPdf(data: Uint8Array<ArrayBuffer>) {
   });
 }
 
-async function renderPage(page: PDFPageProxy, scale: number, signal: AbortSignal) {
+async function renderPage(page: PDFPageProxy, scale: number, signal: AbortSignal, enhance = false) {
   signal.throwIfAborted();
   const viewport = page.getViewport({ scale });
   const width = Math.max(1, Math.round(viewport.width));
@@ -50,8 +53,11 @@ async function renderPage(page: PDFPageProxy, scale: number, signal: AbortSignal
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
+  const context = canvas.getContext('2d')!;
+  if (enhance) smoothEnlargedPdfImages(context);
   const render = page.render({
-    canvas,
+    canvas: null,
+    canvasContext: context,
     viewport,
     background: '#fff',
     transform: [width / viewport.width, 0, 0, height / viewport.height, 0, 0],
@@ -81,12 +87,12 @@ export async function previewPdfPage(pdf: PDFDocumentProxy, signal: AbortSignal)
   }
 }
 
-function jpegBlob(canvas: HTMLCanvasElement, quality: number): Promise<Blob> {
+function encodePage(canvas: HTMLCanvasElement, quality: number): Promise<Blob> {
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => {
       if (blob) resolve(blob);
       else reject(new Error('A PDF page could not be encoded. Try a lower DPI.'));
-    }, 'image/jpeg', quality / 100);
+    }, quality === 100 ? 'image/png' : 'image/jpeg', quality / 100);
   });
 }
 
@@ -127,11 +133,12 @@ async function encodePdf(
   source: PDFDocumentProxy,
   dpi: number,
   quality: number,
+  enhance: boolean,
   signal: AbortSignal,
   onProgress: (page: number) => void,
 ): Promise<Omit<PreparedPdf, 'sizeError'> | null> {
   const output = await PDFDocument.create({ updateMetadata: false });
-  let preview = '';
+  let preview: Blob | null = null;
   let firstPageWidth = 0;
   let firstPageHeight = 0;
   let imageBytes = 0;
@@ -140,29 +147,28 @@ async function encodePdf(
     onProgress(index);
     const page = await source.getPage(index);
     const dimensions = page.getViewport({ scale: 1 });
-    const canvas = await renderPage(page, dpi / 72, signal);
+    const canvas = await renderPage(page, dpi / 72, signal, enhance);
     try {
-      const blob = await jpegBlob(canvas, quality);
+      if (enhance) {
+        const context = canvas.getContext('2d')!;
+        const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
+        const strength = Math.min(0.85, 0.35 + dpi / 1200);
+        sharpenPdfPixels(pixels.data, pixels.width, pixels.height, strength);
+        context.putImageData(pixels, 0, 0);
+      }
+      const blob = await encodePage(canvas, quality);
       signal.throwIfAborted();
       imageBytes += blob.size;
       if (imageBytes > MAX_PDF_BYTES) return null;
-      const image = await output.embedJpg(await blob.arrayBuffer());
+      const image = quality === 100
+        ? await output.embedPng(await blob.arrayBuffer())
+        : await output.embedJpg(await blob.arrayBuffer());
       const sheet = output.addPage([dimensions.width, dimensions.height]);
       sheet.drawImage(image, { x: 0, y: 0, width: dimensions.width, height: dimensions.height });
       if (index === 1) {
         firstPageWidth = image.width;
         firstPageHeight = image.height;
-        const bitmap = await createImageBitmap(blob);
-        try {
-          const previewCanvas = document.createElement('canvas');
-          const ratio = Math.min(1, 680 / Math.max(bitmap.width, bitmap.height));
-          previewCanvas.width = Math.max(1, Math.round(bitmap.width * ratio));
-          previewCanvas.height = Math.max(1, Math.round(bitmap.height * ratio));
-          previewCanvas.getContext('2d')!.drawImage(bitmap, 0, 0, previewCanvas.width, previewCanvas.height);
-          preview = previewCanvas.toDataURL();
-        } finally {
-          bitmap.close();
-        }
+        preview = blob;
       }
     } finally {
       canvas.width = canvas.height = 0;
@@ -171,7 +177,10 @@ async function encodePdf(
   }
   signal.throwIfAborted();
   const bytes = await output.save();
-  return bytes.length > MAX_PDF_BYTES ? null : { bytes, preview, firstPageWidth, firstPageHeight, quality };
+  return bytes.length > MAX_PDF_BYTES || !preview ? null : {
+    bytes, preview, firstPageWidth, firstPageHeight, quality,
+    encoding: quality === 100 ? 'png' : 'jpeg',
+  };
 }
 
 export async function preparePdf(
@@ -182,7 +191,7 @@ export async function preparePdf(
 ): Promise<PreparedPdf> {
   validateOptions(options);
   const limit = options.maxKb ? Math.floor(options.maxKb * 1024) : MAX_PDF_BYTES;
-  const encode = (quality: number) => encodePdf(source, options.dpi, quality, signal, onProgress);
+  const encode = (quality: number) => encodePdf(source, options.dpi, quality, options.enhance, signal, onProgress);
   let result = await encode(options.quality);
 
   if (options.maxKb && (!result || result.bytes.length > limit) && options.quality > 10) {
