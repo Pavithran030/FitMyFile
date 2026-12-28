@@ -12,11 +12,23 @@ jobs:
           ref: ${{ github.event.pull_request.base.sha }}
           fetch-depth: 0
           persist-credentials: false
+      - name: Check for trusted ProofGate controller
+        id: controller
+        shell: bash
+        run: |
+          if [[ -f pyproject.toml && -f uv.lock && ( -f action.yml || -f action.yaml ) ]]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Skipping ProofGate advisory. The base commit does not include the locked Python controller and local action."
+          fi
       - name: Install trusted controller
+        if: steps.controller.outputs.available == 'true'
         run: |
           python3 -m pip install uv==0.11.8
           uv sync --locked --no-dev --python 3.12
       - name: Fetch immutable comparison objects
+        if: steps.controller.outputs.available == 'true'
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
@@ -27,6 +39,7 @@ jobs:
           git fetch --no-tags --no-recurse-submodules origin "refs/pull/$PR_NUMBER/head"
           test "$(git rev-parse FETCH_HEAD)" = "$HEAD"
       - uses: ./
+        if: steps.controller.outputs.available == 'true'
         with:
           repo: ${{ github.workspace }}
           base: ${{ github.event.pull_request.base.sha }}
